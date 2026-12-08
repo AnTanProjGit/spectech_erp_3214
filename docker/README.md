@@ -89,6 +89,11 @@
 
 ## 5. Резервное копирование и восстановление БД
 
+- Сервис `backup-scheduler` автоматически создаёт логический дамп, архив загрузок и
+  физический base backup PostgreSQL при старте и затем по `BACKUP_INTERVAL_HOURS`.
+- Скопированные файлы сохраняются в `./backups/`; старше
+  `BACKUP_RETENTION_DAYS` удаляются автоматически.
+
 - **Создать сжатый дамп** в `./backups/`:
   ```bash
   docker compose --env-file .env.docker --profile backup run --rm db-backup
@@ -101,6 +106,11 @@
     --clean --if-exists --no-owner --no-privileges < backups/<имя_файла>.dump
   docker compose --env-file .env.docker start api
   ```
+
+- Для PITR используйте volume `pg_wal_archive` вместе с последним
+  `*_basebackup` и хронологически последующими WAL-файлами. Восстановление
+  произвольного момента выполняйте в отдельном PostgreSQL-контуре и проверяйте
+  точку восстановления перед подключением приложения.
 
 ---
 

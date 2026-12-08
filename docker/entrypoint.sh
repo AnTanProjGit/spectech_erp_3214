@@ -30,6 +30,7 @@ python -c "from app.core.config import get_settings; s = get_settings(); s.valid
 SCHEMA_PRESENT="$(python - "$DB_WAIT_TIMEOUT" <<'PY'
 import sys
 import time
+import os
 from urllib.parse import unquote, urlparse
 
 import psycopg
@@ -60,6 +61,7 @@ while time.monotonic() < deadline:
             password=password,
             dbname=dbname,
             connect_timeout=5,
+            sslmode=os.getenv("DB_SSLMODE", "disable"),
         ) as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT to_regclass('meta.users')")

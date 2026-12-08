@@ -105,3 +105,13 @@ ORM	SQLAlchemy (async)	2.0 + asyncpg
 🏁 ИТОГ
 Проект в целом готов к публикации на сервер. Архитектура продумана, Docker-конфигурация качественная, база данных настроена корректно с proper transaction handling. Основные риски — отсутствие автоматических бэкапов и SSL для БД — критичны для production, но исправляются до деплоя.
 
+
+СТАТУС ПОСЛЕДНЕЙ ДОРАБОТКИ
+- Добавлены настраиваемый pool, connect timeout и DB SSL-mode контекст.
+- Добавлены global 500 handler, Origin-проверка в production и CSP/HSTS заголовки.
+- Добавлен scheduler логических дампов, архивов uploads и physical base backup с ретенцией.
+- Добавлен PostgreSQL WAL-архив в volume pg_wal_archive.
+- Добавлены Docker resource limits и Docker-сборка в CI.
+- Интеграционные PostgreSQL-тесты подключены к CI.
+- Alembic оформлен как основная система миграций.
+

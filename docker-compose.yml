@@ -25,6 +25,10 @@ x-logging: &default-logging
 services:
   db:
     image: postgres:17-alpine
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p /wal_archive; chown postgres:postgres /wal_archive; exec /usr/local/bin/docker-entrypoint.sh postgres -c wal_level=replica -c archive_mode=on -c 'archive_command=test ! -f /wal_archive/%f && cp %p /wal_archive/%f'
     restart: unless-stopped
     init: true
     shm_size: 256mb
@@ -36,6 +40,15 @@ services:
       TZ: ${TZ:-Europe/Moscow}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - pg_wal_archive:/wal_archive
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
     # Порт 5432 не публикуется наружу по умолчанию (безопасно для VPS).
     # Для доступа к psql/pgAdmin с этого же ПК раскомментируйте строку ниже:
     # ports:
@@ -75,6 +88,10 @@ services:
       AUTO_INIT_DB: ${AUTO_INIT_DB:-true}
       AUTO_MIGRATE_DB: ${AUTO_MIGRATE_DB:-true}
       DB_WAIT_TIMEOUT: ${DB_WAIT_TIMEOUT:-60}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-20}
+      DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
 
       # Использует URL-безопасные символы в POSTGRES_PASSWORD (см. .env.docker.example)
       DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-specialtech}:${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env.docker}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-buildingmachinedb}"
@@ -91,6 +108,10 @@ services:
       # FastAPI доступен только через изолированную сеть erp_internal за Nginx/Caddy
       TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
       CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:8080","http://127.0.0.1:8080"]}'
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
 
       # AI / LLM (опционально)
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -137,6 +158,14 @@ services:
     networks:
       - erp_internal
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
 
   web:
     build:
@@ -162,6 +191,14 @@ services:
     networks:
       - erp_internal
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M
 
   # Опциональный HTTPS-прокси (Let's Encrypt) для публикации по домену:
   # docker compose --env-file .env.docker --profile tls up -d --build
@@ -187,6 +224,14 @@ services:
     networks:
       - erp_internal
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+        reservations:
+          cpus: "0.10"
+          memory: 32M
 
   # Разовая резервная копия PostgreSQL 17 в ./backups/*.dump:
   # docker compose --env-file .env.docker --profile backup run --rm db-backup
@@ -214,6 +259,38 @@ services:
     networks:
       - erp_internal
 
+  backup-scheduler:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: ${POSTGRES_HOST:-db}
+      PGPORT: ${POSTGRES_PORT:-5432}
+      PGUSER: ${POSTGRES_USER:-specialtech}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env.docker}
+      PGDATABASE: ${POSTGRES_DB:-buildingmachinedb}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - ./backups:/backups
+      - erp_uploads:/uploads:ro
+      - ./docker/backup-scheduler.sh:/usr/local/bin/backup-scheduler.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup-scheduler.sh"]
+    networks:
+      - erp_internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M
+    logging: *default-logging
+
 networks:
   erp_internal:
     driver: bridge
@@ -222,5 +299,6 @@ volumes:
   pgdata:
   erp_uploads:
   erp_ocr_weights:
+  pg_wal_archive:
   caddy_data:
   caddy_config:

@@ -17,7 +17,7 @@ pytestmark = pytest.mark.integration
 
 
 async def _login(client, email: str, password: str) -> dict:
-    resp = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    resp = await client.post("/api/v1/auth/login", json={"username": email, "password": password})
     assert resp.status_code == 200, f"Login failed for {email}: {resp.status_code} {resp.text}"
     return resp.json()
 

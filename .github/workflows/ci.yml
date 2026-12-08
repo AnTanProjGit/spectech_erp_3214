@@ -11,6 +11,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docker-images:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend and frontend images
+        run: |
+          docker build -f backend/Dockerfile -t specialtech-erp-api-ci .
+          docker build -f docker/Dockerfile.frontend -t specialtech-erp-web-ci .
+
   frontend:
     name: Frontend (tsc, build, legacy guard, audit)
     runs-on: ubuntu-latest
@@ -98,3 +108,30 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d buildingmachinedb_test -v ON_ERROR_STOP=1 -f db/migrations/001_add_refresh_sessions.sql
           psql -h 127.0.0.1 -U postgres -d buildingmachinedb_test -v ON_ERROR_STOP=1 -f db/migrations/002_stage1_reliability.sql
           psql -h 127.0.0.1 -U postgres -d buildingmachinedb_test -v ON_ERROR_STOP=1 -f db/migrations/003_stage3_indexes.sql
+
+      - name: Set integration test passwords
+        working-directory: backend
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGPASSWORD: ci_ephemeral_password_only
+          PGDATABASE: buildingmachinedb_test
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+          python -c "import psycopg; from app.core.security import hash_password; conn=psycopg.connect(host='127.0.0.1',port=5432,user='postgres',password='ci_ephemeral_password_only',dbname='buildingmachinedb_test'); cur=conn.cursor(); cur.execute('UPDATE meta.users SET hashed_password=%s WHERE email IN (%s,%s,%s,%s)', (hash_password('TestPassword123!'), 'admin@specialtech.ru','director@specialtech.ru','fm.msk@specialtech.ru','fm.kzn@specialtech.ru')); conn.commit(); cur.close(); conn.close()"
+
+      - name: Run PostgreSQL integration tests
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci_ephemeral_password_only@127.0.0.1:5432/buildingmachinedb_test
+          TEST_ADMIN_EMAIL: admin@specialtech.ru
+          TEST_ADMIN_PASSWORD: TestPassword123!
+          TEST_FM_MSK_EMAIL: fm.msk@specialtech.ru
+          TEST_FM_MSK_PASSWORD: TestPassword123!
+          TEST_DRIVER_EMAIL: fm.msk@specialtech.ru
+          TEST_DRIVER_PASSWORD: TestPassword123!
+          APP_ENV: test
+          JWT_SECRET_KEY: test-secret-key-at-least-32-characters-long-123456
+        run: pytest -m integration -v

@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     database_url: str = Field(
         default="postgresql+asyncpg://postgres@localhost:5432/buildingmachinedb"
     )
+    db_sslmode: str = "disable"
+    db_pool_size: int = Field(default=10, ge=1, le=200)
+    db_max_overflow: int = Field(default=20, ge=0, le=500)
+    db_connect_timeout: int = Field(default=10, ge=1, le=120)
     sql_echo: bool = False
     log_level: str = "INFO"
     log_format: str = "auto"  # auto (json in production, text in dev) | json | text
@@ -114,6 +118,12 @@ class Settings(BaseSettings):
         if any(origin.strip() == "*" for origin in self.cors_origins):
             raise RuntimeError(
                 "CORS_ORIGINS в режиме APP_ENV=production не должен содержать wildcard '*'."
+            )
+
+        allowed_ssl_modes = {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
+        if self.db_sslmode not in allowed_ssl_modes:
+            raise RuntimeError(
+                "DB_SSLMODE содержит недопустимое значение PostgreSQL SSL mode."
             )
 
     @property

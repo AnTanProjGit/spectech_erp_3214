@@ -64,12 +64,48 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
+    logger.exception(
+        "Unhandled exception",
+        extra={
+            "request_id": request_id,
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": 500,
+        },
+    )
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": "Internal Server Error",
+            "detail": "Внутренняя ошибка сервера",
+            "requestId": request_id,
+        },
+    )
+
+
 @app.middleware("http")
 async def request_context_and_security_headers(request: Request, call_next):
     req_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
     token = request_id_ctx.set(req_id)
     started = time.perf_counter()
     client_ip = get_client_ip(request, trust_proxy=settings.trust_proxy_headers)
+    if settings.is_production and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("origin")
+        if origin:
+            allowed_origins = {value.rstrip("/") for value in settings.cors_origins}
+            if origin.rstrip("/") not in allowed_origins:
+                return JSONResponse(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    headers={REQUEST_ID_HEADER: req_id},
+                    content={
+                        "error": "Forbidden",
+                        "detail": "Недопустимый Origin",
+                        "requestId": req_id,
+                    },
+                )
     try:
         response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = req_id
