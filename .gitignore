@@ -1,0 +1,30 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+!.env.docker.example
+!backend/.env.example
+
+# Python / FastAPI backend
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local runtime uploads, OCR weights & DB backups
+backend/uploads/
+backend/ocr_weights/
+!backend/ocr_weights/.gitkeep
+backups/
+*.dump
+*.sql.gz
+*.bak

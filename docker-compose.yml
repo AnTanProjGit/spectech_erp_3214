@@ -1,0 +1,226 @@
+# ==============================================================================
+# SpecialTech AI ERP — Docker Compose v2 (PostgreSQL 17 + FastAPI + Nginx SPA)
+# Подходит для локального ПК, облачного VPS/VDS, выделенного и офисного сервера.
+#
+# Первый запуск:
+#   1. cp .env.docker.example .env.docker
+#   2. Заполните POSTGRES_PASSWORD, JWT_SECRET_KEY (>= 32 симв.) и BOOTSTRAP_SETUP_TOKEN
+#   3. docker compose --env-file .env.docker up -d --build
+#
+# Запуск на VPS/VDS с автоматическим HTTPS (Let's Encrypt через Caddy):
+#   docker compose --env-file .env.docker --profile tls up -d --build
+#
+# Резервная копия БД:
+#   docker compose --env-file .env.docker --profile backup run --rm db-backup
+# ==============================================================================
+
+name: specialtech-erp
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    init: true
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-buildingmachinedb}
+      POSTGRES_USER: ${POSTGRES_USER:-specialtech}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env.docker}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Порт 5432 не публикуется наружу по умолчанию (безопасно для VPS).
+    # Для доступа к psql/pgAdmin с этого же ПК раскомментируйте строку ниже:
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - erp_internal
+    logging: *default-logging
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        INSTALL_DEV: ${INSTALL_DEV:-false}
+        INSTALL_OCR_TESSERACT: ${INSTALL_OCR_TESSERACT:-false}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Europe/Moscow}
+      APP_ENV: ${APP_ENV:-production}
+      APP_HOST: "0.0.0.0"
+      APP_PORT: "8000"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-auto}
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-1}
+      AUTO_INIT_DB: ${AUTO_INIT_DB:-true}
+      AUTO_MIGRATE_DB: ${AUTO_MIGRATE_DB:-true}
+      DB_WAIT_TIMEOUT: ${DB_WAIT_TIMEOUT:-60}
+
+      # Использует URL-безопасные символы в POSTGRES_PASSWORD (см. .env.docker.example)
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-specialtech}:${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env.docker}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-buildingmachinedb}"
+
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Задайте JWT_SECRET_KEY (минимум 32 символа) в .env.docker}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      BOOTSTRAP_SETUP_TOKEN: ${BOOTSTRAP_SETUP_TOKEN:-}
+
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-10}
+      AUTH_RATE_LIMIT_WINDOW_SEC: ${AUTH_RATE_LIMIT_WINDOW_SEC:-60}
+      BOOTSTRAP_RATE_LIMIT_MAX: ${BOOTSTRAP_RATE_LIMIT_MAX:-5}
+      # FastAPI доступен только через изолированную сеть erp_internal за Nginx/Caddy
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:8080","http://127.0.0.1:8080"]}'
+
+      # AI / LLM (опционально)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LOCAL_LLM_API_KEY: ${LOCAL_LLM_API_KEY:-}
+      ALLOW_LOCAL_NETWORK_PROBES: ${ALLOW_LOCAL_NETWORK_PROBES:-false}
+
+      # Телематика ГЛОНАСС / ДУТ / CAN, бот MAX и 1С (опционально)
+      GLONASS_API_URL: ${GLONASS_API_URL:-}
+      GLONASS_API_LOGIN: ${GLONASS_API_LOGIN:-}
+      GLONASS_API_TOKEN: ${GLONASS_API_TOKEN:-}
+      TELEMETRY_WEBHOOK_SECRET: ${TELEMETRY_WEBHOOK_SECRET:-}
+      MAX_WEBHOOK_SECRET: ${MAX_WEBHOOK_SECRET:-}
+      ONEC_API_SECRET: ${ONEC_API_SECRET:-}
+
+      # OCR счётчиков моточасов и пробега
+      OCR_ENABLED: ${OCR_ENABLED:-true}
+      OCR_ENGINE: ${OCR_ENGINE:-auto}
+      OCR_WEIGHTS_DIR: "/app/backend/ocr_weights"
+      OCR_MIN_CONFIDENCE: ${OCR_MIN_CONFIDENCE:-0.72}
+      OCR_MAX_IMAGE_MB: ${OCR_MAX_IMAGE_MB:-10}
+
+      UPLOAD_DIR: "/app/backend/uploads"
+      FRONTEND_DIST_DIR: "/app/dist"
+    volumes:
+      - erp_uploads:/app/backend/uploads
+      - erp_ocr_weights:/app/backend/ocr_weights
+    expose:
+      - "8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request, sys; r = urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=4); sys.exit(0 if r.status == 200 else 1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    networks:
+      - erp_internal
+    logging: *default-logging
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+      args:
+        VITE_FASTAPI_BASE_URL: "/api/v1"
+    restart: unless-stopped
+    init: true
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${APP_BIND_HOST:-0.0.0.0}:${APP_HTTP_PORT:-8080}:8080"
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    networks:
+      - erp_internal
+    logging: *default-logging
+
+  # Опциональный HTTPS-прокси (Let's Encrypt) для публикации по домену:
+  # docker compose --env-file .env.docker --profile tls up -d --build
+  caddy:
+    image: caddy:2.9-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - erp_internal
+    logging: *default-logging
+
+  # Разовая резервная копия PostgreSQL 17 в ./backups/*.dump:
+  # docker compose --env-file .env.docker --profile backup run --rm db-backup
+  db-backup:
+    image: postgres:17-alpine
+    profiles: ["backup"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: ${POSTGRES_HOST:-db}
+      PGPORT: ${POSTGRES_PORT:-5432}
+      PGUSER: ${POSTGRES_USER:-specialtech}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env.docker}
+      PGDATABASE: ${POSTGRES_DB:-buildingmachinedb}
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - ./backups:/backups
+    entrypoint:
+      [
+        "sh",
+        "-c",
+        "set -eu; mkdir -p /backups; FILE=\"/backups/$${PGDATABASE}_$$(date +%Y%m%d_%H%M%S).dump\"; pg_dump -Fc --no-owner --no-privileges -f \"$$FILE\"; echo \"[backup] Saved $$FILE\"",
+      ]
+    networks:
+      - erp_internal
+
+networks:
+  erp_internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+  erp_uploads:
+  erp_ocr_weights:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,43 @@
+# ==============================================================================
+# SpecialTech AI ERP — Optional automatic HTTPS proxy (Caddy 2, Let's Encrypt)
+# Activated via:
+#   docker compose --env-file .env.docker --profile tls up -d --build
+# Set APP_DOMAIN=erp.example.ru (and optional ACME_EMAIL) in .env.docker.
+# ==============================================================================
+
+# При необходимости укажите email для уведомлений Let's Encrypt:
+# {
+#     email admin@example.ru
+# }
+
+{$APP_DOMAIN} {
+    encode zstd gzip
+
+    request_body {
+        max_size 30MB
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Proxy API directly to FastAPI so Caddy supplies the verified client IP in X-Forwarded-For
+    @api path /api/*
+    handle @api {
+        reverse_proxy api:8000 {
+            transport http {
+                read_timeout 120s
+                write_timeout 120s
+            }
+        }
+    }
+
+    # Serve SPA static files via internal Nginx container
+    handle {
+        reverse_proxy web:8080
+    }
+}

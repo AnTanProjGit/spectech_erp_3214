@@ -1,0 +1,56 @@
+# VCS & editor artifacts
+.git
+.gitignore
+.github
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Secrets & environment files (never bake secrets into images)
+.env
+.env.*
+!.env.example
+!backend/.env.example
+!.env.docker.example
+backend/.env
+backend/.env.*
+.env.docker
+
+# Node / frontend build artifacts (built inside Dockerfile.frontend)
+node_modules
+dist
+build
+coverage
+*.log
+
+# Python virtualenvs & caches
+.venv
+venv
+backend/.venv
+backend/venv
+**/__pycache__
+**/*.py[cod]
+**/*$py.class
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Runtime data volumes & backups (mounted at runtime, not copied into image)
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/ocr_weights/*
+!backend/ocr_weights/.gitkeep
+backups
+*.dump
+*.sql.gz
+*.bak
+
+# Docs & local scripts not needed inside runtime images
+docs
+plan.md
+*.txt
+start_local.sh
+start_local.bat
