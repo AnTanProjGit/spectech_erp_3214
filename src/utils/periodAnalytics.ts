@@ -165,7 +165,7 @@ function aggregateShiftStats(scopedShifts: ShiftReport[]): Map<string, ShiftStat
     const fuelOrExpenseRub =
       shift.paymentAmountRub !== undefined
         ? shift.paymentAmountRub
-        : shift.fuelLitersAdded * 65;
+        : 0;
 
     if (shift.paymentCategory === 'fuel_for_equipment' && shift.paymentTargetEquipmentId) {
       const targetEntry = ensureEntry(shift.paymentTargetEquipmentId);

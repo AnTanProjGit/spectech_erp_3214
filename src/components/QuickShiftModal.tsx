@@ -174,14 +174,14 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
   const [downtimeReason, setDowntimeReason] = useState('');
   const [mileageKm, setMileageKm] = useState(0);
   const [tripsCount, setTripsCount] = useState(0);
-  const [fuelLiters, setFuelLiters] = useState(170);
+  const [fuelLiters, setFuelLiters] = useState(0);
 
   // Payments ("Платежи")
   const [paymentCategory, setPaymentCategory] = useState<PaymentCategory>('fuel_own_tank');
   const [paymentTargetEqId, setPaymentTargetEqId] = useState<string>(
     equipmentList[1]?.id || equipmentList[0]?.id || ''
   );
-  const [paymentAmountRub, setPaymentAmountRub] = useState<number>(170 * 65);
+  const [paymentAmountRub, setPaymentAmountRub] = useState<number>(0);
   const [paymentComment, setPaymentComment] = useState<string>('');
 
   // Rule 4: Collapsible piece-rate payroll calculation (hidden by default)
@@ -469,9 +469,6 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
             if (deltaH > 0 && deltaH <= 24) {
               const estFuel = Math.round(deltaH * standardFuelRate);
               setFuelLiters(estFuel);
-              if (paymentCategory === 'fuel_own_tank' || paymentCategory === 'fuel_for_equipment') {
-                setPaymentAmountRub(estFuel * 65);
-              }
             }
           }
         } else {
@@ -549,6 +546,10 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
     setMileageKm(0);
     setTripsCount(0);
     setChatMessageText('');
+    setFuelLiters(0);
+    setPaymentCategory('fuel_own_tank');
+    setPaymentAmountRub(0);
+    setPaymentComment('');
   };
 
   const handleSendToCorporateChat = () => {
@@ -1245,9 +1246,6 @@ export const QuickShiftModal: React.FC<QuickShiftModalProps> = ({
                 onChange={(e) => {
                   const liters = Math.max(0, parseFloat(e.target.value) || 0);
                   setFuelLiters(liters);
-                  if (paymentCategory === 'fuel_own_tank' || paymentCategory === 'fuel_for_equipment') {
-                    setPaymentAmountRub(Math.round(liters * 65));
-                  }
                 }}
                 className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 font-mono focus:outline-none focus:border-amber-500"
               />

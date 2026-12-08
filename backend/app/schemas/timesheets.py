@@ -22,18 +22,18 @@ class ShiftReportCreate(CamelModel):
     shift_start_time: Optional[str] = None
     work_start_time: Optional[str] = None
     work_end_time: Optional[str] = None
-    relocation_hours: Optional[float] = 0.0
-    start_hours: Optional[float] = Field(default=None, ge=0)
-    end_hours: float = Field(..., ge=0)
-    downtime_hours: float = Field(default=0.0, ge=0)
+    relocation_hours: Optional[float] = Field(default=0.0, ge=0, le=24, allow_inf_nan=False)
+    start_hours: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
+    end_hours: float = Field(..., ge=0, allow_inf_nan=False)
+    downtime_hours: float = Field(default=0.0, ge=0, le=24, allow_inf_nan=False)
     downtime_reason: Optional[str] = None
-    mileage_km: Optional[float] = Field(default=None, ge=0)
+    mileage_km: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
     trips_count: Optional[int] = Field(default=None, ge=0)
-    fuel_liters_added: float = Field(..., ge=0)
+    fuel_liters_added: float = Field(default=0.0, ge=0, allow_inf_nan=False)
     payment_category: Optional[PaymentCategory] = PaymentCategory.FUEL_OWN_TANK
     payment_target_equipment_id: Optional[str] = None
-    payment_amount_rub: Optional[float] = Field(default=None, ge=0)
-    subcontract_cost_rub: Optional[float] = Field(default=0.0, ge=0)
+    payment_amount_rub: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    subcontract_cost_rub: Optional[float] = Field(default=0.0, ge=0, allow_inf_nan=False)
     payment_comment: Optional[str] = None
     chat_note: Optional[str] = None
     waybill_generated: bool = False
@@ -102,7 +102,7 @@ class ShiftReportResponse(CamelModel):
     fuel_hourly_calculated: float
     payment_category: Optional[PaymentCategory] = None
     payment_target_equipment_id: Optional[str] = None
-    payment_amount_rub: Optional[float] = None
+    payment_amount_rub: float = 0.0
     subcontract_cost_rub: Optional[float] = None
     payment_comment: Optional[str] = None
     chat_note: Optional[str] = None

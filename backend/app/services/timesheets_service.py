@@ -79,7 +79,7 @@ def serialize_shift(shift: ShiftReport, equipment_name: str = "") -> ShiftReport
         fuel_hourly_calculated=shift.fuel_hourly_calculated,
         payment_category=shift.payment_category.value if shift.payment_category else None,
         payment_target_equipment_id=shift.payment_target_equipment_id,
-        payment_amount_rub=shift.payment_amount_rub,
+        payment_amount_rub=float(shift.payment_amount_rub or 0.0),
         subcontract_cost_rub=shift.subcontract_cost_rub,
         payment_comment=shift.payment_comment,
         chat_note=shift.chat_note,
@@ -335,7 +335,7 @@ async def submit_shift_report(db: AsyncSession, payload: ShiftReportCreate) -> S
         fuel_hourly_calculated=fuel_hourly,
         payment_category=PaymentCategoryEnum(payload.payment_category.value) if payload.payment_category else None,
         payment_target_equipment_id=payload.payment_target_equipment_id,
-        payment_amount_rub=float(round_rub(payload.payment_amount_rub)) if payload.payment_amount_rub is not None else None,
+        payment_amount_rub=float(round_rub(payload.payment_amount_rub)),
         subcontract_cost_rub=float(round_rub(payload.subcontract_cost_rub)) if payload.subcontract_cost_rub is not None else None,
         payment_comment=payload.payment_comment,
         chat_note=payload.chat_note,
@@ -350,11 +350,7 @@ async def submit_shift_report(db: AsyncSession, payload: ShiftReportCreate) -> S
     await db.flush()
 
     # 7. Update equipment economics (1:1 with App.tsx:handleCreateShift)
-    expense_rub = (
-        float(round_rub(payload.payment_amount_rub))
-        if payload.payment_amount_rub is not None
-        else float(round_rub(payload.fuel_liters_added * 65.0))
-    )
+    expense_rub = float(round_rub(payload.payment_amount_rub))
     if effective_end_hours >= float(eq.current_hours or 0.0):
         eq.current_hours = round(effective_end_hours, 1)
     else:
@@ -445,7 +441,7 @@ async def submit_shift_report(db: AsyncSession, payload: ShiftReportCreate) -> S
                 doc_date=payload.date,
                 norm_liters=norm_liters,
                 fact_liters=payload.fuel_liters_added,
-                deviation_rub=float(max(0, round_rub((payload.fuel_liters_added - norm_liters) * 65.0))),
+                deviation_rub=0.0,
                 driver_notified=True,
                 driver_reported=False,
             )

@@ -67,7 +67,7 @@ async def get_equipment_ranking(
             trips_count = sum((s.trips_count or 0 for s in day_shifts))
             revenue = round_rub(hours * eq.hourly_rate)
             expenses = round_rub(
-                sum((s.calculated_salary + (s.payment_amount_rub or s.fuel_liters_added * 65.0) for s in day_shifts), 0.0)
+                sum((s.calculated_salary + (s.payment_amount_rub or 0.0) for s in day_shifts), 0.0)
                 + (eq.overheads_allocated / 30.0)
             )
             profit = revenue - expenses

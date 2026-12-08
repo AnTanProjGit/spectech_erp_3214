@@ -25,8 +25,11 @@ run_backup() {
   base_dir="/backups/${PGDATABASE}_${stamp}_basebackup"
   echo "[backup] Starting PostgreSQL physical base backup: $base_dir"
   mkdir -p "$base_dir"
-  pg_basebackup -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" \
-    -D "$base_dir" -Fp -Xs -P >/dev/null
+  if ! pg_basebackup -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" \
+    -D "$base_dir" -Fp -Xs -P >/dev/null; then
+    echo "[backup] Physical base backup failed; logical dump remains available"
+    rm -r -- "$base_dir" 2>/dev/null || true
+  fi
 
   if [ -d /uploads ]; then
     tar -C /uploads -czf "$uploads_file" . 

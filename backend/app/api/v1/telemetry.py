@@ -404,7 +404,7 @@ async def ingest_telemetry_packet(
                 description=f"По данным телематики зафиксировано падение уровня топлива на {payload.dut_fuel_drained_l} л.",
                 equipment_name=f"[{eq.inventory_number}] {eq.name}",
                 doc_date=d,
-                impact_rubles=float(round_rub(payload.dut_fuel_drained_l * 65.0)),
+                impact_rubles=0.0,
             )
         )
         db.add(
@@ -414,7 +414,7 @@ async def ingest_telemetry_packet(
                 doc_date=d,
                 norm_liters=0.0,
                 fact_liters=payload.dut_fuel_drained_l,
-                deviation_rub=float(round_rub(payload.dut_fuel_drained_l * 65.0)),
+                deviation_rub=0.0,
                 driver_notified=True,
                 driver_reported=False,
             )

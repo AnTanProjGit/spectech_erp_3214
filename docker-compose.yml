@@ -28,7 +28,7 @@ services:
     entrypoint:
       - /bin/sh
       - -c
-      - mkdir -p /wal_archive; chown postgres:postgres /wal_archive; exec /usr/local/bin/docker-entrypoint.sh postgres -c wal_level=replica -c archive_mode=on -c 'archive_command=test ! -f /wal_archive/%f && cp %p /wal_archive/%f'
+      - mkdir -p /wal_archive; chown postgres:postgres /wal_archive; exec /usr/local/bin/docker-entrypoint.sh postgres -c wal_level=replica -c archive_mode=on -c hba_file=/etc/postgresql/pg_hba.conf -c 'archive_command=test ! -f /wal_archive/%f && cp %p /wal_archive/%f'
     restart: unless-stopped
     init: true
     shm_size: 256mb
@@ -41,6 +41,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - pg_wal_archive:/wal_archive
+      - ./docker/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     deploy:
       resources:
         limits:
@@ -49,10 +50,10 @@ services:
         reservations:
           cpus: "0.25"
           memory: 256M
-    # Порт 5432 не публикуется наружу по умолчанию (безопасно для VPS).
-    # Для доступа к psql/pgAdmin с этого же ПК раскомментируйте строку ниже:
-    # ports:
-    #   - "127.0.0.1:5432:5432"
+    # Только loopback: доступ с хоста/через SSH-туннель, без публикации PostgreSQL в Интернет.
+    # Порт на хосте настраивается через POSTGRES_HOST_PORT (по умолчанию 5433).
+    ports:
+      - "${POSTGRES_BIND_HOST:-127.0.0.1}:${POSTGRES_HOST_PORT:-5433}:5432"
     expose:
       - "5432"
     healthcheck:
@@ -179,7 +180,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${APP_BIND_HOST:-0.0.0.0}:${APP_HTTP_PORT:-8080}:8080"
+      - "${APP_BIND_HOST:-127.0.0.1}:${APP_HTTP_PORT:-8080}:8080"
     expose:
       - "8080"
     healthcheck:

@@ -85,7 +85,7 @@ def ensure_database_exists(cfg: dict[str, object]) -> bool:
 
 
 def ensure_schema_and_data(cfg: dict[str, object]) -> bool:
-    """Applies schema.sql and data_migration.sql if meta.users does not exist yet."""
+    """Applies initial schema and seed data only to a database with no application tables."""
     if not SCHEMA_FILE.is_file():
         raise FileNotFoundError(f"Не найден файл схемы: {SCHEMA_FILE}")
     if not MIGRATION_FILE.is_file():
@@ -104,6 +104,28 @@ def ensure_schema_and_data(cfg: dict[str, object]) -> bool:
             row = cur.fetchone()
             if row and row[0] is not None:
                 return False
+
+            cur.execute(
+                """
+                SELECT n.nspname, c.relname
+                FROM pg_catalog.pg_class AS c
+                JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+                WHERE c.relkind IN ('r', 'p')
+                  AND n.nspname <> 'information_schema'
+                  AND n.nspname NOT LIKE 'pg\\_%' ESCAPE '\\'
+                ORDER BY n.nspname, c.relname
+                LIMIT 1
+                """
+            )
+            existing_table = cur.fetchone()
+            if existing_table:
+                schema_name, table_name = existing_table
+                raise RuntimeError(
+                    "Отказ от первичной загрузки: таблицы meta.users нет, но база уже содержит "
+                    f"таблицу {schema_name}.{table_name}. Файл data_migration.sql очищает "
+                    "таблицы перед загрузкой начальных данных; проверьте состояние БД и "
+                    "выполните резервное копирование перед ручным восстановлением."
+                )
 
             print(f"[DB] Применяю схему: {SCHEMA_FILE.name} ...")
             cur.execute(SCHEMA_FILE.read_text(encoding="utf-8"))

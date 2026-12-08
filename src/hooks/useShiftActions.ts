@@ -54,7 +54,7 @@ export function useShiftActions({
     const cardFuelOrExpenseRub =
       roundedPaymentRub !== undefined
         ? roundedPaymentRub
-        : Math.round(shiftWithBranch.fuelLitersAdded * 65);
+        : 0;
 
     const transferTargetEq =
       shiftWithBranch.paymentCategory === 'fuel_for_equipment' &&
