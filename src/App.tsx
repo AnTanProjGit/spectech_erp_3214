@@ -126,7 +126,7 @@ export default function App() {
     setBootstrapError
   });
 
-  const handleSaveBranch = (updatedBranch: FleetBranch) => {
+  const handleSaveBranch = async (updatedBranch: FleetBranch): Promise<boolean> => {
     const prevBranch = branches.find(b => b.id === updatedBranch.id);
     const cleanCode =
       updatedBranch.code.trim().toUpperCase() || prevBranch?.code || 'FIL';
@@ -159,7 +159,7 @@ export default function App() {
     };
 
     setBranches(prev => prev.map(b => (b.id === normalizedBranch.id ? normalizedBranch : b)));
-    runBackendSync(
+    const saveTask = runBackendSync(
       'Сохранение настроек участка',
       fastApiClient.updateBranch(normalizedBranch.id, {
         code: normalizedBranch.code,
@@ -480,6 +480,17 @@ export default function App() {
         );
       }
     }
+
+    const savedBranch = await saveTask;
+    if (savedBranch && typeof savedBranch === 'object') {
+      setBranches(prev =>
+        prev.map(branch =>
+          branch.id === normalizedBranch.id ? (savedBranch as FleetBranch) : branch
+        )
+      );
+      return true;
+    }
+    return false;
   };
 
   const handleCreateBranch = (newBranch: FleetBranch) => {

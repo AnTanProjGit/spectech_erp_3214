@@ -47,7 +47,7 @@ interface BranchesViewProps {
   orders: RentalOrder[];
   onSelectBranchWorkspace: (branchId: string | 'all') => void;
   onOpenFleetManager?: (branchId: string) => void;
-  onSaveBranch: (branch: FleetBranch) => void;
+  onSaveBranch: (branch: FleetBranch) => Promise<boolean>;
   onCreateBranch: (branch: FleetBranch) => void;
 }
 
@@ -73,6 +73,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
     initialSelected?.regularClients.join(', ') || ''
   );
   const [savedNotice, setSavedNotice] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [overheadsSavedNotice, setOverheadsSavedNotice] = useState(false);
   const [expandedOverheadId, setExpandedOverheadId] = useState<string | null>(null);
@@ -136,14 +137,18 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
     };
   };
 
-  const handleSaveDraft = (e: React.FormEvent) => {
+  const handleSaveDraft = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft) return;
+    if (!draft || isSaving) return;
     const normalized = buildNormalizedBranch(draft, clientsInput);
-    onSaveBranch(normalized);
-    setDraft(normalized);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 3000);
+    setIsSaving(true);
+    const saved = await onSaveBranch(normalized);
+    setIsSaving(false);
+    if (saved) {
+      setDraft(normalized);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+    }
   };
 
   const draftFixedOverheads = draft ? getBranchFixedOverheads(draft) : [];
@@ -244,13 +249,17 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
     setNewOverheadAmount(0);
   };
 
-  const handleSaveFixedOverheadsOnly = () => {
-    if (!draft) return;
+  const handleSaveFixedOverheadsOnly = async () => {
+    if (!draft || isSaving) return;
     const normalized = buildNormalizedBranch(draft, clientsInput);
-    onSaveBranch(normalized);
-    setDraft(normalized);
-    setOverheadsSavedNotice(true);
-    setTimeout(() => setOverheadsSavedNotice(false), 2500);
+    setIsSaving(true);
+    const saved = await onSaveBranch(normalized);
+    setIsSaving(false);
+    if (saved) {
+      setDraft(normalized);
+      setOverheadsSavedNotice(true);
+      setTimeout(() => setOverheadsSavedNotice(false), 2500);
+    }
   };
 
   const handleCreateNewBranch = (e: React.FormEvent) => {
@@ -678,10 +687,11 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
               )}
               <button
                 type="submit"
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[14px] transition cursor-pointer"
+                disabled={isSaving}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 disabled:cursor-not-allowed text-slate-950 font-bold text-[14px] transition cursor-pointer"
               >
                 <Save className="w-4 h-4" />
-                <span>Сохранить настройки участка</span>
+                <span>{isSaving ? 'Сохранение...' : 'Сохранить настройки участка'}</span>
               </button>
             </div>
           </div>

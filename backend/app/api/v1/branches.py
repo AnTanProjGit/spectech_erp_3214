@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -137,6 +138,7 @@ async def update_branch(
         val = getattr(payload, field)
         if val is not None:
             setattr(branch, field, val)
+    branch.updated_at = datetime.now(timezone.utc)
 
     if payload.document_flow is not None:
         df = branch.document_flow
@@ -150,6 +152,7 @@ async def update_branch(
             df.act_prefix = payload.document_flow.act_prefix
             df.onec_department_code = payload.document_flow.onec_department_code
             df.default_1c_subject = AccountingSubjectEnum(payload.document_flow.default_1c_subject.value)
+            df.updated_at = datetime.now(timezone.utc)
         else:
             db.add(
                 BranchDocumentFlow(
@@ -166,6 +169,16 @@ async def update_branch(
             )
 
     if payload.fixed_overheads is not None:
+        await db.execute(
+            delete(BranchOverheadDetail).where(
+                BranchOverheadDetail.overhead_item_id.in_(
+                    select(BranchFixedOverhead.id).where(
+                        BranchFixedOverhead.branch_id == branch_id
+                    )
+                )
+            )
+        )
+        await db.flush()
         await db.execute(delete(BranchFixedOverhead).where(BranchFixedOverhead.branch_id == branch_id))
         for item in payload.fixed_overheads:
             amt = (
@@ -212,6 +225,16 @@ async def replace_branch_overheads(
     if not branch:
         raise HTTPException(status_code=404, detail="Участок не найден")
 
+    await db.execute(
+        delete(BranchOverheadDetail).where(
+            BranchOverheadDetail.overhead_item_id.in_(
+                select(BranchFixedOverhead.id).where(
+                    BranchFixedOverhead.branch_id == branch_id
+                )
+            )
+        )
+    )
+    await db.flush()
     await db.execute(delete(BranchFixedOverhead).where(BranchFixedOverhead.branch_id == branch_id))
     for item in items:
         amt = sum((d.amount_rub for d in item.details), 0.0) if item.details else item.monthly_amount_rub
@@ -333,6 +356,7 @@ async def save_overhead_details(
         raise HTTPException(status_code=404, detail="Статья расхода не найдена")
 
     await db.execute(delete(BranchOverheadDetail).where(BranchOverheadDetail.overhead_item_id == item_id))
+    await db.flush()
     for r in rows:
         db.add(
             BranchOverheadDetail(

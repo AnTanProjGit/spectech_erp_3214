@@ -208,7 +208,7 @@ export function useWorkspaceData({
   const runBackendSync: RunBackendSyncFn = useCallback(
     (label, task, options) => {
       const shouldRollback = options?.rollbackOnError !== false;
-      task.catch((err: any) => {
+      return task.catch((err: any) => {
         const msg = err?.message || 'Ошибка синхронизации с PostgreSQL 17';
         if (options?.onErrorRollback) {
           options.onErrorRollback();
@@ -246,6 +246,7 @@ export function useWorkspaceData({
             rehydrating: false
           });
         }
+        return undefined;
       });
     },
     [authSessionRef, hydrateWorkspace]

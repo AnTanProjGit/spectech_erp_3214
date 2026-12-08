@@ -9,8 +9,11 @@ export interface SyncNotice {
 export type RunBackendSyncFn = (
   label: string,
   task: Promise<unknown>,
-  options?: { rollbackOnError?: boolean; onErrorRollback?: () => void }
-) => void;
+  options?: {
+    rollbackOnError?: boolean;
+    onErrorRollback?: () => void;
+  }
+) => Promise<unknown | undefined>;
 
 export const CRM_COMPLETED_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
 

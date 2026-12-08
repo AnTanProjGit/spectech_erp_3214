@@ -14,7 +14,7 @@ def round_rub(value: Optional[float | int | Decimal]) -> int:
     if value is None:
         return 0
     if isinstance(value, bool):
-        return int(value)
+        return 0
     if isinstance(value, int):
         return value
     if isinstance(value, float):
