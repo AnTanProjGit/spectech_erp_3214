@@ -1,7 +1,7 @@
 from datetime import date, datetime
-from typing import Dict, List, Literal, Optional
+from typing import List, Literal, Optional
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.schemas.base import (
     AccountingSubjectId,
@@ -349,6 +349,7 @@ class AdminUserResponse(CamelModel):
     phone: Optional[str] = None
     is_active: bool
     created_at: Optional[datetime] = None
+    password_configured: bool
 
 
 class AdminUserUpdate(CamelModel):
@@ -361,6 +362,13 @@ class AdminUserUpdate(CamelModel):
 
 class AdminResetPasswordRequest(CamelModel):
     new_password: str = Field(..., min_length=8)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_byte_length(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Пароль не должен превышать 72 байта в кодировке UTF-8")
+        return value
 
 
 class TableRegistryEntryResponse(CamelModel):

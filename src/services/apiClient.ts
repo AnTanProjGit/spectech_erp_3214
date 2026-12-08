@@ -47,6 +47,18 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+export interface AdminUserRecord {
+  id: string;
+  branchId?: string | null;
+  email: string;
+  fullName: string;
+  role: SystemRoleId | string;
+  phone?: string | null;
+  isActive: boolean;
+  createdAt?: string | null;
+  passwordConfigured: boolean;
+}
+
 export interface WorkspaceBootstrapPayload {
   activeBranchId: string;
   branches: FleetBranch[];
@@ -769,6 +781,14 @@ export const fastApiClient = {
       method: 'PUT',
       body: payload,
     }),
+
+  getAdminUsers: () => apiRequest<AdminUserRecord[]>('/admin/users'),
+
+  resetAdminUserPassword: (userId: string, newPassword: string) =>
+    apiRequest<{ success: boolean; userId: string; email: string }>(
+      `/admin/users/${encodeURIComponent(userId)}/reset-password`,
+      { method: 'POST', body: { newPassword } },
+    ),
 
   patchConfirmationGate: (adminConfirmationAllowed: boolean) =>
     apiRequest<{ adminConfirmationAllowed: boolean }>('/admin/confirmation-gate', {

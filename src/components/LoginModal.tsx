@@ -326,10 +326,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             <form onSubmit={handleBootstrapPassword} className="mt-3 space-y-2.5 text-xs">
               {!bootstrapEnabled && (
                 <p className="text-slate-400 leading-relaxed">
-                  Для смены начального пароля задайте{' '}
-                  <code className="text-amber-300 font-mono">BOOTSTRAP_SETUP_TOKEN</code> в{' '}
-                  <code className="text-slate-200 font-mono">backend/.env</code> и перезапустите FastAPI,
-                  либо выполните скрипт инициализации на сервере.
+                  Начальный пароль задаёт администратор в панели управления пользователями.
+                  Если администратор ещё не может войти, выполните скрипт инициализации на сервере.
                 </p>
               )}
 

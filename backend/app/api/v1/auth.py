@@ -17,6 +17,7 @@ from app.core.security import (
     get_current_user,
     hash_password,
     hash_refresh_token,
+    PLACEHOLDER_PASSWORD_HASH,
     require_roles,
     verify_password,
 )
@@ -92,9 +93,6 @@ class AuthTokensResponse(CamelModel):
     user: UserBrief
 
 
-PLACEHOLDER_PASSWORD_HASH = "$2b$12$e80yq9k4k4GqVnN5L7uNqeO6W9Jb8F9l.Nn7S1x1Z6e9w8f0d7e6u"
-
-
 async def _revoke_all_user_sessions(db: AsyncSession, user_id: int, now: datetime) -> int:
     result = await db.execute(
         update(RefreshSession)
@@ -144,7 +142,7 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> Au
     if user and user.is_active and user.hashed_password == PLACEHOLDER_PASSWORD_HASH:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Пароль ещё не задан (в БД стоит заглушка из миграции). Откройте «Первичная установка пароля» ниже и задайте пароль через BOOTSTRAP_SETUP_TOKEN из backend/.env.",
+            detail="Пароль ещё не задан. Обратитесь к администратору для его назначения.",
         )
     if not user or not user.is_active or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(
@@ -349,6 +347,11 @@ async def bootstrap_initial_password(
     user = (await db.execute(select(User).where(User.email == str(payload.email)))).scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if user.hashed_password != PLACEHOLDER_PASSWORD_HASH:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Пароль уже установлен. Обратитесь к администратору для его смены.",
+        )
     user.hashed_password = hash_password(payload.new_password)
     await _revoke_all_user_sessions(db, user.id, datetime.now(timezone.utc))
     await db.commit()

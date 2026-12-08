@@ -1,12 +1,24 @@
-from typing import List, Optional
+from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import get_current_user, hash_password, require_roles
-from app.models.admin import RoleAccessPolicy, SystemAdminConfigModel, TableRegistry, User
+from app.core.security import (
+    PLACEHOLDER_PASSWORD_HASH,
+    get_current_user,
+    hash_password,
+    require_roles,
+)
+from app.models.admin import (
+    RefreshSession,
+    RoleAccessPolicy,
+    SystemAdminConfigModel,
+    TableRegistry,
+    User,
+)
 from app.models.enums import SystemRoleEnum
 from app.schemas.admin_legal import (
     ConfirmationGatePatch,
@@ -173,14 +185,15 @@ def _serialize_admin_user(u: User) -> AdminUserResponse:
         phone=u.phone,
         is_active=u.is_active,
         created_at=u.created_at,
+        password_configured=u.hashed_password != PLACEHOLDER_PASSWORD_HASH,
     )
 
 
-@router.get("/users", response_model=List[AdminUserResponse])
+@router.get("/users", response_model=list[AdminUserResponse])
 async def list_admin_users(
     _admin: User = Depends(require_roles(SystemRoleEnum.admin)),
     db: AsyncSession = Depends(get_db),
-) -> List[AdminUserResponse]:
+) -> list[AdminUserResponse]:
     rows = (await db.execute(select(User).order_by(User.created_at, User.full_name))).scalars().all()
     return [_serialize_admin_user(r) for r in rows]
 
@@ -229,16 +242,21 @@ async def reset_admin_user_password(
         raise HTTPException(status_code=404, detail="Пользователь не найден")
 
     user.hashed_password = hash_password(payload.new_password)
+    await db.execute(
+        update(RefreshSession)
+        .where(RefreshSession.user_id == user.id, RefreshSession.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(timezone.utc))
+    )
     await db.commit()
     return {"success": True, "userId": str(user.id), "email": user.email}
 
 
-@router.get("/table-registry", response_model=List[TableRegistryEntryResponse])
+@router.get("/table-registry", response_model=list[TableRegistryEntryResponse])
 async def list_table_registry(
     contour: Optional[str] = None,
     _user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> List[TableRegistryEntryResponse]:
+) -> list[TableRegistryEntryResponse]:
     stmt = select(TableRegistry).order_by(TableRegistry.id)
     if contour:
         stmt = stmt.where(TableRegistry.contour == contour)

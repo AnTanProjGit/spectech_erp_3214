@@ -17,6 +17,8 @@ from app.models.enums import SystemRoleEnum
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+PLACEHOLDER_PASSWORD_HASH = "$2b$12$e80yq9k4k4GqVnN5L7uNqeO6W9Jb8F9l.Nn7S1x1Z6e9w8f0d7e6u"
+
 
 def hash_refresh_token(token: str) -> str:
     """Returns deterministic SHA-256 hex digest for storing refresh tokens safely in DB."""

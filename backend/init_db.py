@@ -25,10 +25,10 @@ BACKEND_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = BACKEND_ROOT.parent
 SCHEMA_FILE = PROJECT_ROOT / "db" / "schema.sql"
 MIGRATION_FILE = PROJECT_ROOT / "db" / "data_migration.sql"
-PLACEHOLDER_HASH = "$2b$12$e80yq9k4k4GqVnN5L7uNqeO6W9Jb8F9l.Nn7S1x1Z6e9w8f0d7e6u"
 
 sys.path.insert(0, str(BACKEND_ROOT))
 from app.core.config import get_settings  # noqa: E402
+from app.core.security import PLACEHOLDER_PASSWORD_HASH  # noqa: E402
 
 
 def parse_pg_url(raw_url: str) -> dict[str, object]:
@@ -181,7 +181,7 @@ def check_placeholder_passwords(cfg: dict[str, object]) -> int:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT COUNT(*) FROM meta.users WHERE hashed_password = %s",
-                (PLACEHOLDER_HASH,),
+                (PLACEHOLDER_PASSWORD_HASH,),
             )
             row = cur.fetchone()
             return int(row[0]) if row else 0

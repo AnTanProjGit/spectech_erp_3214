@@ -34,9 +34,11 @@ import {
   SYSTEM_PAGE_LIST
 } from '../../utils/adminConfig';
 import { AdminCostTablesSection } from './AdminCostTablesSection';
+import { AdminUsersSection } from './AdminUsersSection';
 import { fastApiClient } from '../../services/apiClient';
 
 interface AdminPanelViewProps {
+  canManageUsers: boolean;
   config: SystemAdminConfig;
   knowledgeDocsCount: number;
   branches: FleetBranch[];
@@ -47,7 +49,14 @@ interface AdminPanelViewProps {
   onOpenKnowledgeBase: () => void;
 }
 
-type AdminBlockTab = 'tables' | 'cost_tables' | 'llm' | 'knowledge_rag' | 'telemetry_sensors' | 'roles';
+type AdminBlockTab =
+  | 'tables'
+  | 'cost_tables'
+  | 'llm'
+  | 'knowledge_rag'
+  | 'telemetry_sensors'
+  | 'roles'
+  | 'users';
 
 const CATEGORY_LABELS: Record<KnowledgeDoc['category'], string> = {
   fuel_norms: 'Нормы ГСМ',
@@ -60,6 +69,7 @@ const CATEGORY_LABELS: Record<KnowledgeDoc['category'], string> = {
 };
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
+  canManageUsers,
   config,
   knowledgeDocsCount,
   branches,
@@ -532,7 +542,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           { id: 'llm' as const, label: 'Подключения LLM, модели и токены', icon: Cpu },
           { id: 'knowledge_rag' as const, label: 'База данных, База знаний и RAG', icon: Database },
           { id: 'telemetry_sensors' as const, label: 'ГЛОНАСС и датчики техники', icon: Satellite },
-          { id: 'roles' as const, label: 'Страницы и поля: Роли и доступы', icon: ShieldCheck }
+          { id: 'roles' as const, label: 'Страницы и поля: Роли и доступы', icon: ShieldCheck },
+          ...(canManageUsers
+            ? [{ id: 'users' as const, label: 'Пользователи и пароли', icon: KeyRound }]
+            : [])
         ].map(tab => {
           const Icon = tab.icon;
           const active = activeBlock === tab.id;
@@ -566,6 +579,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           onNotify={notify}
         />
       )}
+
+      {canManageUsers && activeBlock === 'users' && <AdminUsersSection />}
 
       {/* BLOCK 1: Tables View Configuration */}
       {activeBlock === 'tables' && (

@@ -1299,6 +1299,7 @@ export default function App() {
 
           {currentTab === 'admin_panel' && (
             <AdminPanelView
+              canManageUsers={authSession?.user.role === 'admin'}
               config={adminConfig}
               knowledgeDocsCount={docs.length}
               branches={branches}
